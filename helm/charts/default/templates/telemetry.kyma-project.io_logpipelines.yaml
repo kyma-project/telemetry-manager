@@ -277,6 +277,9 @@ spec:
                       compress:
                         description: Compress defines the compression algorithm to
                           use. Either `none` or `gzip`. Default is `none`.
+                        enum:
+                        - none
+                        - gzip
                         type: string
                       dedot:
                         description: Dedot enables de-dotting of Kubernetes labels
@@ -288,6 +291,12 @@ spec:
                         description: Format is the data format to be used in the HTTP
                           request body. Either `gelf`, `json`, `json_stream`, `json_lines`,
                           or `msgpack`. Default is `json`.
+                        enum:
+                        - gelf
+                        - json
+                        - json_stream
+                        - json_lines
+                        - msgpack
                         type: string
                       host:
                         description: Host defines the host of the HTTP backend.
@@ -378,6 +387,7 @@ spec:
                       port:
                         description: Port defines the port of the HTTP backend. Default
                           is 443.
+                        pattern: ^[0-9]{1,5}$
                         type: string
                       tls:
                         description: TLS configures TLS for the HTTP backend.
@@ -1554,6 +1564,9 @@ spec:
                       compress:
                         description: Compress defines the compression algorithm to
                           use. Either `none` or `gzip`. Default is `none`.
+                        enum:
+                        - none
+                        - gzip
                         type: string
                       dedot:
                         description: Dedot enables de-dotting of Kubernetes labels
@@ -1565,6 +1578,12 @@ spec:
                         description: Format is the data format to be used in the HTTP
                           request body. Either `gelf`, `json`, `json_stream`, `json_lines`,
                           or `msgpack`. Default is `json`.
+                        enum:
+                        - gelf
+                        - json
+                        - json_stream
+                        - json_lines
+                        - msgpack
                         type: string
                       host:
                         description: Host defines the host of the HTTP backend.
@@ -1655,6 +1674,7 @@ spec:
                       port:
                         description: Port defines the port of the HTTP backend. Default
                           is 443.
+                        pattern: ^[0-9]{1,5}$
                         type: string
                       tls:
                         description: TLS configures TLS for the HTTP backend.

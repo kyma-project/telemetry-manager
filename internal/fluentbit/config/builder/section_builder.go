@@ -74,7 +74,7 @@ func (sb *SectionBuilder) AddConfigParam(key string, value string) *SectionBuild
 		sb.keyLen = len(key)
 	}
 
-	sb.params = append(sb.params, config.Parameter{Key: strings.ToLower(key), Value: value})
+	sb.params = append(sb.params, config.Parameter{Key: strings.ToLower(key), Value: stripLineBreaks(value)})
 
 	return sb
 }
@@ -116,6 +116,13 @@ func (sb *SectionBuilder) createOutputSection() *SectionBuilder {
 	sb.builder.WriteByte('\n')
 
 	return sb
+}
+
+// lineBreakStripper removes line breaks so that a parameter value can never terminate its line and start a new directive or section.
+var lineBreakStripper = strings.NewReplacer("\r", "", "\n", "")
+
+func stripLineBreaks(value string) string {
+	return lineBreakStripper.Replace(value)
 }
 
 func parseMultiline(section string) config.ParameterList {
