@@ -169,12 +169,15 @@ type FluentBitHTTPOutput struct {
 	URI string `json:"uri,omitempty"`
 	// Port defines the port of the HTTP backend. Default is 443.
 	// +kubebuilder:validation:Optional
+	// +kubebuilder:validation:Pattern=`^[0-9]{1,5}$`
 	Port string `json:"port,omitempty"`
 	// Compress defines the compression algorithm to use. Either `none` or `gzip`. Default is `none`.
 	// +kubebuilder:validation:Optional
+	// +kubebuilder:validation:Enum=none;gzip
 	Compress string `json:"compress,omitempty"`
 	// Format is the data format to be used in the HTTP request body. Either `gelf`, `json`, `json_stream`, `json_lines`, or `msgpack`. Default is `json`.
 	// +kubebuilder:validation:Optional
+	// +kubebuilder:validation:Enum=gelf;json;json_stream;json_lines;msgpack
 	Format string `json:"format,omitempty"`
 	// TLS configures TLS for the HTTP backend.
 	// +kubebuilder:validation:Optional

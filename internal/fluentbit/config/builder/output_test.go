@@ -1,6 +1,7 @@
 package builder
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -39,7 +40,7 @@ func TestCreateOutputSectionWithHTTPOutput(t *testing.T) {
     match                    foo.*
     alias                    foo
     allow_duplicated_headers true
-    format                   yaml
+    format                   json_lines
     host                     localhost
     http_passwd              password
     http_user                user
@@ -62,7 +63,7 @@ func TestCreateOutputSectionWithHTTPOutput(t *testing.T) {
 					User:     &telemetryv1beta1.ValueType{Value: "user"},
 					Password: &telemetryv1beta1.ValueType{Value: "password"},
 					URI:      "/customindex/kyma",
-					Format:   "yaml",
+					Format:   "json_lines",
 				},
 			},
 		},
@@ -73,6 +74,38 @@ func TestCreateOutputSectionWithHTTPOutput(t *testing.T) {
 	actual := createOutputSection(logPipeline, pipelineConfig)
 	require.NotEmpty(t, actual)
 	require.Equal(t, expected, actual)
+}
+
+func TestCreateOutputSectionWithHTTPOutputIgnoresLineBreaks(t *testing.T) {
+	injection := "\n[OUTPUT]\r\n    name    exec\n    command id"
+
+	logPipeline := &telemetryv1beta1.LogPipeline{
+		Spec: telemetryv1beta1.LogPipelineSpec{
+			Output: telemetryv1beta1.LogPipelineOutput{
+				FluentBitHTTP: &telemetryv1beta1.FluentBitHTTPOutput{
+					Port:     "443" + injection,
+					Compress: "gzip" + injection,
+					Format:   "json" + injection,
+					Host:     telemetryv1beta1.ValueType{Value: "localhost" + injection},
+					User:     &telemetryv1beta1.ValueType{Value: "user" + injection},
+					Password: &telemetryv1beta1.ValueType{Value: "password" + injection},
+				},
+			},
+		},
+	}
+	logPipeline.Name = "foo"
+
+	actual := createOutputSection(logPipeline, pipelineDefaults{FsBufferLimit: "1G"})
+
+	require.NotContains(t, actual, "\r")
+
+	lines := strings.Split(strings.TrimSuffix(actual, "\n\n"), "\n")
+	require.Equal(t, "[OUTPUT]", lines[0])
+
+	// every other line must be an indented parameter of the single section
+	for _, line := range lines[1:] {
+		require.True(t, strings.HasPrefix(line, "    "), "line must stay inside the section: %q", line)
+	}
 }
 
 func TestCreateOutputSectionWithHTTPOutputWithSecretReference(t *testing.T) {
