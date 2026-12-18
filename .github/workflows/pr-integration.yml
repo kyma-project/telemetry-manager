@@ -65,8 +65,6 @@ on:
         required: false
 env:
   E2E_TEST_TIMEOUT: 60m
-  # FIPS images are only available on push/schedule (not on PR due to registry restrictions)
-  FIPS_IMAGE_AVAILABLE: ${{ github.event_name != 'pull_request' }}
   ARTIFACT_PREFIX: "pr-"
 
 jobs:
@@ -207,8 +205,6 @@ jobs:
           test-labels: not experimental and ${{ matrix.variant.label }} and ${{ matrix.set.label }}
           manager-image: ${{ needs.setup.outputs.manager-image }}
           manager-image-archive: ${{ github.event_name == 'pull_request' && 'manager-image' || '' }}
-          fips-image-available: ${{ env.FIPS_IMAGE_AVAILABLE }}
-          google-credentials: ${{ secrets.GOOGLE_CLOUD_SA_KEY }}
           artifact-prefix: ${{ env.ARTIFACT_PREFIX }}
 
   # e2e-metrics split by set labels for parallel execution
@@ -242,8 +238,6 @@ jobs:
           test-labels: not experimental and ${{ matrix.set.label }}
           manager-image: ${{ needs.setup.outputs.manager-image }}
           manager-image-archive: ${{ github.event_name == 'pull_request' && 'manager-image' || '' }}
-          fips-image-available: ${{ env.FIPS_IMAGE_AVAILABLE }}
-          google-credentials: ${{ secrets.GOOGLE_CLOUD_SA_KEY }}
           artifact-prefix: ${{ env.ARTIFACT_PREFIX }}
 
   # All e2e suites with experimental flavor
@@ -279,8 +273,6 @@ jobs:
           test-labels: experimental
           manager-image: ${{ needs.setup.outputs.manager-image }}
           manager-image-archive: ${{ github.event_name == 'pull_request' && 'manager-image' || '' }}
-          fips-image-available: ${{ env.FIPS_IMAGE_AVAILABLE }}
-          google-credentials: ${{ secrets.GOOGLE_CLOUD_SA_KEY }}
           artifact-prefix: ${{ env.ARTIFACT_PREFIX }}
 
   # e2e-traces (non-experimental) without set splitting
@@ -310,8 +302,6 @@ jobs:
           test-labels: not experimental
           manager-image: ${{ needs.setup.outputs.manager-image }}
           manager-image-archive: ${{ github.event_name == 'pull_request' && 'manager-image' || '' }}
-          fips-image-available: ${{ env.FIPS_IMAGE_AVAILABLE }}
-          google-credentials: ${{ secrets.GOOGLE_CLOUD_SA_KEY }}
           artifact-prefix: ${{ env.ARTIFACT_PREFIX }}
 
   # e2e-misc split by set labels for parallel execution
@@ -345,8 +335,6 @@ jobs:
           test-labels: not experimental and ${{ matrix.set.label }}
           manager-image: ${{ needs.setup.outputs.manager-image }}
           manager-image-archive: ${{ github.event_name == 'pull_request' && 'manager-image' || '' }}
-          fips-image-available: ${{ env.FIPS_IMAGE_AVAILABLE }}
-          google-credentials: ${{ secrets.GOOGLE_CLOUD_SA_KEY }}
           artifact-prefix: ${{ env.ARTIFACT_PREFIX }}
 
   # Upgrade and integration tests
@@ -376,8 +364,6 @@ jobs:
           test-labels: ""
           manager-image: ${{ needs.setup.outputs.manager-image }}
           manager-image-archive: ${{ github.event_name == 'pull_request' && 'manager-image' || '' }}
-          fips-image-available: ${{ env.FIPS_IMAGE_AVAILABLE }}
-          google-credentials: ${{ secrets.GOOGLE_CLOUD_SA_KEY }}
           artifact-prefix: ${{ env.ARTIFACT_PREFIX }}
 
   # integration tests split by set labels for parallel execution
@@ -411,8 +397,6 @@ jobs:
           test-labels: ${{ matrix.set.label }}
           manager-image: ${{ needs.setup.outputs.manager-image }}
           manager-image-archive: ${{ github.event_name == 'pull_request' && 'manager-image' || '' }}
-          fips-image-available: ${{ env.FIPS_IMAGE_AVAILABLE }}
-          google-credentials: ${{ secrets.GOOGLE_CLOUD_SA_KEY }}
           artifact-prefix: ${{ env.ARTIFACT_PREFIX }}
 
   # Selfmonitor tests
@@ -436,8 +420,6 @@ jobs:
           test-labels: healthy
           manager-image: ${{ needs.setup.outputs.manager-image }}
           manager-image-archive: ${{ github.event_name == 'pull_request' && 'manager-image' || '' }}
-          fips-image-available: ${{ env.FIPS_IMAGE_AVAILABLE }}
-          google-credentials: ${{ secrets.GOOGLE_CLOUD_SA_KEY }}
 
   selfmonitor:
     needs: [setup, check-skip-e2e]
@@ -478,8 +460,6 @@ jobs:
           test-labels: ${{ matrix.scenario }} and ${{ matrix.component.label }}
           manager-image: ${{ needs.setup.outputs.manager-image }}
           manager-image-archive: ${{ github.event_name == 'pull_request' && 'manager-image' || '' }}
-          fips-image-available: ${{ env.FIPS_IMAGE_AVAILABLE }}
-          google-credentials: ${{ secrets.GOOGLE_CLOUD_SA_KEY }}
           artifact-prefix: ${{ env.ARTIFACT_PREFIX }}
 
   summary:

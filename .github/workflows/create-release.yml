@@ -37,14 +37,9 @@ on:
         default: false
         type: boolean
       pre_release:
-        description: 'Create a pre-release (pre-release-x.y.z branch, x.y.z-rck tag, GitHub pre-release, DEV channel only)'
+        description: 'Create a pre-release (pre-release-x.y.z branch, x.y.z-rck tag, GitHub pre-release)'
         required: false
         default: false
-        type: boolean
-      module_release:
-        description: 'Whether to trigger submit module workflow after this release (only for experimental, dev, and fast channels)'
-        required: false
-        default: true
         type: boolean
 
 run-name: "Release Telemetry version ${{ inputs.version }} with OCC image ${{ inputs.occ_image_version }}, dry-run: ${{ inputs.dry_run }}, force mode: ${{ inputs.force }}, pre-release: ${{ inputs.pre_release }}"
@@ -821,50 +816,6 @@ jobs:
           echo "::notice::DRY RUN: Skipping gh-pages Helm chart metadata update"
           echo "Would have updated index.yaml on gh-pages branch"
 
-      - name: Trigger module submission for dev channel
-        if: ${{ inputs.dry_run != true && inputs.module_release == true }}
-        env:
-          GH_TOKEN: ${{ secrets.WORKFLOW_PAT }}
-        run: |
-          RELEASE_TAG="${{ inputs.pre_release == true && needs.validate-and-prepare-branch.outputs.pre-release-tag || inputs.version }}"
-          echo "Triggering module release for dev channel (version=${RELEASE_TAG}, pre_release=${{ inputs.pre_release }})..."
-          gh workflow run submit-module.yml \
-            --ref "${{ github.ref_name }}" \
-            -f version="${RELEASE_TAG}" \
-            -f channel="dev" \
-            -f dry_run="false" \
-            -f auto_merge="true" \
-            -f pre_release="${{ inputs.pre_release }}"
-          echo "Module release workflow triggered for dev channel"
-
-      - name: Trigger module submission for fast channel
-        if: ${{ inputs.dry_run != true && inputs.module_release == true && inputs.pre_release != true }}
-        env:
-          GH_TOKEN: ${{ secrets.WORKFLOW_PAT }}
-        run: |
-          echo "Triggering module release for fast channel..."
-          gh workflow run submit-module.yml \
-            --ref "${{ github.ref_name }}" \
-            -f version="${{ inputs.version }}" \
-            -f channel="fast" \
-            -f dry_run="false" \
-            -f auto_merge="true"
-          echo "Module release workflow triggered for fast channel"
-
-      - name: Trigger module submission for experimental channel
-        if: ${{ inputs.dry_run != true && inputs.module_release == true && inputs.pre_release != true }}
-        env:
-          GH_TOKEN: ${{ secrets.WORKFLOW_PAT }}
-        run: |
-          echo "Triggering module release for experimental channel..."
-          gh workflow run submit-module.yml \
-            --ref "${{ github.ref_name }}" \
-            -f version="${{ inputs.version }}" \
-            -f channel="experimental" \
-            -f dry_run="false" \
-            -f auto_merge="true"
-          echo "Module release workflow triggered for experimental channel"
-
       - name: Release success summary
         if: ${{ success() && inputs.dry_run != true && inputs.pre_release != true }}
         run: |
@@ -883,19 +834,10 @@ jobs:
           europe-docker.pkg.dev/kyma-project/prod/telemetry-manager:${{ inputs.version }}
           \`\`\`
 
-          ### Module Releases
-          Module release workflows have been triggered for:
-          - **Dev channel**: Auto-merge enabled
-          - **Fast channel**: Auto-merge enabled
-          - **Experimental channel**: Auto-merge enabled
-
-          Monitor the workflow runs at: https://github.com/${{ github.repository }}/actions/workflows/submit-module.yml
-
           ### What's Next?
           1. Verify the release at the URL above
-          2. Monitor the module release PRs
-          3. Announce the release to the team
-          4. Update external documentation if needed
+          2. Announce the release to the team
+          3. Update external documentation if needed
 
           EOF
 
@@ -919,17 +861,10 @@ jobs:
           europe-docker.pkg.dev/kyma-project/prod/telemetry-manager:${PRE_RELEASE_TAG}
           \`\`\`
 
-          ### Module Releases
-          Module release workflow has been triggered for:
-          - **Dev channel**: Auto-merge enabled (with repositoryTag=${PRE_RELEASE_TAG})
-
-          Monitor the workflow runs at: https://github.com/${{ github.repository }}/actions/workflows/submit-module.yml
-
           ### What's Next? (D-1 Checklist)
           1. Verify the pre-release at the URL above (marked as pre-release, not latest)
           2. Trigger CVE triage against \`${PRE_RELEASE_TAG}\` artifacts
-          3. Monitor the DEV channel module release PR
-          4. On release day, check for new commits on \`${{ needs.validate-and-prepare-branch.outputs.release-branch }}\` since this pre-release
+          3. On release day, check for new commits on \`${{ needs.validate-and-prepare-branch.outputs.release-branch }}\` since this pre-release
              - **No new commits**: promote this tag to the actual release
              - **New commits**: run the release workflow normally (without pre_release flag)
 

@@ -14,7 +14,7 @@ This document describes the automated release process for Telemetry Manager usin
     - [5. Automatic Testing](#5-automatic-testing)
     - [6. Automatic Pre-Release Creation](#6-automatic-pre-release-creation)
     - [7. On Release Day](#7-on-release-day)
-  - [Release to Dev, Fast, and Experimental Channels](#release-to-dev-fast-and-experimental-channels)
+  - [Release](#release)
     - [1. Prepare the Release](#1-prepare-the-release)
     - [2. Start the Release Workflow](#2-start-the-release-workflow)
     - [3. Automatic Validation](#3-automatic-validation-1)
@@ -22,12 +22,9 @@ This document describes the automated release process for Telemetry Manager usin
     - [5. Review and Merge the Version Bump PR](#5-review-and-merge-the-version-bump-pr)
     - [6. Automatic Testing](#6-automatic-testing)
     - [7. Automatic Tag and Release Creation](#7-automatic-tag-and-release-creation)
-    - [8. Automatic Module Releases](#8-automatic-module-releases)
-    - [9. Verify the Release](#9-verify-the-release)
-  - [Release to the Regular Channel](#release-to-the-regular-channel)
+    - [8. Verify the Release](#8-verify-the-release)
   - [Monitor Release Progress](#monitor-release-progress)
     - [Workflow Status](#workflow-status)
-    - [Module Release Status](#module-release-status)
   - [Troubleshooting](#troubleshooting)
     - [Milestone Validation Error](#milestone-validation-error)
     - [Docker Image Not Found](#docker-image-not-found)
@@ -43,12 +40,11 @@ The release process uses GitHub Actions workflows to automate the following task
 - Release branch creation and version bumping
 - Docker image builds and tests
 - GitHub release creation
-- Module manifest updates for multiple channels
 
 The process has the following phases:
 
-1. **Pre-release**: One day before the planned release, run this to validate the release candidate, run all integration tests early, and submit the module to the dev channel. This phase catches issues before release day.
-2. **Release**: Run on release day to create the official release and submit the module to all channels.
+1. **Pre-release**: One day before the planned release, run this to validate the release candidate, and run all integration tests early. This phase catches issues before release day.
+2. **Release**: Run on release day to create the official release.
 
 ## Prerequisites
 
@@ -59,7 +55,7 @@ Ensure you have the following permissions:
 
 ## Pre-Release (day before)
 
-Run the pre-release workflow one day before the planned release day. It creates a `{VERSION}-rck` tag, runs all integration tests against the release candidate, and submits the module to the dev channel for early validation.
+Run the pre-release workflow one day before the planned release day. It creates a `{VERSION}-rck` tag, and runs all integration tests against the release candidate for early validation.
 
 > [!NOTE]
 > The pre-release does **not** require a closed milestone. Milestone management belongs to the release day workflow.
@@ -90,7 +86,6 @@ In the telemetry-manager repository, go to **Actions**, select [Create Release](
 | **dir_size_image_tag**     | Directory size exporter image tag in `vYYYYMMDD-HASH` format                                    | `v20260302-12345678` |
 | **chown_image_tag**        | Chown image tag in `vYYYYMMDD-HASH` format                                                      | `v20260302-9f8e7d6c` |
 | **pre_release**            | Set to `true`                                                                                 | `true`               |
-| **module_release**         | Trigger module submission for dev channel only (not fast or experimental). Defaults to `true` | `true`               |
 
 The workflow automatically computes the rc tag (`{VERSION}-rc1`, `{VERSION}-rc2`, and so on) by finding the next unused rc number for that version.
 
@@ -134,8 +129,6 @@ All tests must pass before the pre-release is created.
 
 After all tests pass, the workflow creates the GitHub pre-release using GoReleaser. The release is automatically marked as a pre-release based on the `-rck` semver suffix.
 
-If `module_release` is set to `true`, the workflow also triggers a module submission to the **dev channel** only (not fast or experimental). The submission uses `release_tag={VERSION}-rck`, so the module manifest points to the rc image.
-
 To verify the pre-release:
 - Go to [Releases](https://github.com/kyma-project/telemetry-manager/releases) and confirm the release is marked as **Pre-release**.
 - Check that the Docker image exists: `europe-docker.pkg.dev/kyma-project/prod/telemetry-manager:{VERSION}-rck`
@@ -150,7 +143,7 @@ On release day, check whether any new commits were added to the `pre-release-{VE
 > [!IMPORTANT]
 > Always reuse the same OCC image version (`occ_image_version`) that was used for the pre-release. This ensures the release has the same dependencies that were validated during the pre-release.
 
-## Release to Dev, Fast, and Experimental Channels
+## Release
 
 ### 1. Prepare the Release
 
@@ -181,7 +174,6 @@ In the telemetry-manager repository, go to **Actions**, select [Create Release](
 | **chown_image_tag**        | Chown image tag in `vYYYYMMDD-HASH` format                                                  | `v20260302-9f8e7d6c` |
 | **dry_run**                | Test the release process without creating tags/releases                                   |                      |
 | **force**                  | Recreate existing release (use with caution)                                              |                      |
-| **module_release**         | Trigger module submission for dev, fast, and experimental channels after the main release |                      |
 
 > [!CAUTION]
 > Force mode deletes the existing release and tag before recreating them. Use it only when necessary and communicate with the team beforehand.
@@ -265,22 +257,7 @@ After all tests pass, the release workflow creates the release by performing the
 4. Uploads Helm chart to the GitHub release
 5. Updates `gh-pages` branch with Helm repository index
 
-### 8. Automatic Module Releases
-
-If `module_release` is set to `true` (the default), the workflow triggers module releases after it creates the GitHub release.
-
-The workflow triggers module releases for the following channels:
-
-| Channel        | Auto-merge | Target Repository       |
-| -------------- | ---------- | ----------------------- |
-| `dev`          | Enabled    | `kyma/module-manifests` |
-| `fast`         | Enabled    | `kyma/module-manifests` |
-| `experimental` | Enabled    | `kyma/module-manifests` |
-
-> [!NOTE]
-> These module submissions create PRs in the `kyma/module-manifests` repository with auto-merge enabled. The PRs are merged automatically after one of the mod-approvers approve the PR and all the checks are passed.
-
-### 9. Verify the Release
+### 8. Verify the Release
 
 After the release completes, perform the following tasks:
 - To verify the release, check [Releases](https://github.com/kyma-project/telemetry-manager/releases). A successful release produces the following artifacts:
@@ -288,21 +265,7 @@ After the release completes, perform the following tasks:
   - GitHub release with auto-generated changelog
   - Docker image: `europe-docker.pkg.dev/kyma-project/prod/telemetry-manager:`**`{VERSION}`**
   - Helm chart: `telemetry-`**`{VERSION}`**`.tgz`, attached to GitHub release
-  - Module manifest PRs in `kyma/module-manifests` repository (only if `module_release=true`)
 - Review the auto-generated release notes. If you cherry-picked commits for the release, some changes might appear duplicated. Edit the release notes to correct this.
-
-## Release to the Regular Channel
-
-To release to the regular channel, manually trigger the module release workflow:
-
-In the telemetry-manager repository, go to **Actions**, select [Submit Module](https://github.com/kyma-project/telemetry-manager/actions/workflows/submit-module.yml), and run the workflow with the following inputs:
-   - **version**: **`{VERSION}`**, such as `1.2.3`
-   - **channel**: `regular`
-   - **dry_run**: `false`
-   - **auto_merge**: `true` or `false` for manual merge
-
-> [!NOTE]
-> The typical practice is to wait approximately 2 weeks after releasing to the fast and experimental channels before releasing to the regular channel. This allows time to identify and address any issues in production environments.
 
 ## Monitor Release Progress
 
@@ -318,12 +281,6 @@ Monitor the release workflow at: [Actions > Create Release](https://github.com/k
 5. `run-gardener-integration`: Gardener tests
 6. `upload-release-report`: Compliance reporting
 7. `create-release`: Final release creation
-
-### Module Release Status
-
-Monitor module releases at: [Actions > Submit Module](https://github.com/kyma-project/telemetry-manager/actions/workflows/submit-module.yml)
-
-Check the pull requests for dev, fast, and experimental channels in the module-manifests repository.
 
 ## Troubleshooting
 
@@ -366,5 +323,4 @@ Rerun the release workflow with force mode to recreate the release.
 
 ## Related Workflows
 
-- [Submit Module Workflow](https://github.com/kyma-project/telemetry-manager/actions/workflows/submit-module.yml)
-- [KCP Rollout Workflow](https://github.com/kyma-project/telemetry-manager/actions/workflows/kcp-rollout.yml) 
+- [Create Release Workflow](https://github.com/kyma-project/telemetry-manager/actions/workflows/create-release.yml)
