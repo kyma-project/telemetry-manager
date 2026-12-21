@@ -1,6 +1,6 @@
 module github.com/kyma-project/telemetry-manager/dependencies/stdout-log-generator
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/prometheus/client_golang v1.25.0
