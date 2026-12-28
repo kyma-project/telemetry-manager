@@ -706,10 +706,12 @@ jobs:
       - run-gardener-integration
       - unit-tests
     if: always() && !cancelled() && inputs.pre_release != true && needs.unit-tests.result == 'success' && needs.run-pr-integration.result == 'success' && needs.run-gardener-integration.result == 'success'
-    uses: kyma-project/compliancy/.github/workflows/notify-release-report.yml@main
+    uses: kyma-project/compliancy/.github/workflows/notify-release-report.yml@ce12c289ad6a83565488ed43c2db9ce7cbd83b33 # main
     with:
       release_version: ${{ github.event.inputs.version }}
-    secrets: inherit
+    secrets:
+      COMPLIANCY_APP_ID_GITHUB_COM: ${{ secrets.COMPLIANCY_APP_ID_GITHUB_COM }}
+      COMPLIANCY_APP_PRIVATE_KEY_GITHUB_COM: ${{ secrets.COMPLIANCY_APP_PRIVATE_KEY_GITHUB_COM }}
 
   create-release:
     needs:
