@@ -178,7 +178,7 @@ jobs:
       - name: Check if milestone exists and is closed
         if: ${{ inputs.pre_release != true }}
         env:
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ github.event.inputs.version }}
         run: |
           echo "Checking milestone for version ${VERSION}..."
@@ -206,7 +206,7 @@ jobs:
       - name: Check if release already exists
         if: ${{ inputs.force != true && inputs.pre_release != true }}
         env:
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ github.event.inputs.version }}
         run: |
           echo "Checking if release ${VERSION} already exists..."
@@ -219,7 +219,7 @@ jobs:
       - name: Delete existing release (force mode)
         if: ${{ inputs.force == true }}
         env:
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ github.event.inputs.version }}
         run: |
           echo "FORCE MODE: Checking for existing release ${VERSION}..."
@@ -270,7 +270,7 @@ jobs:
         if: ${{ inputs.pre_release == true && inputs.force != true }}
         env:
           VERSION: ${{ github.event.inputs.version }}
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git fetch --tags
           k=1
@@ -286,7 +286,7 @@ jobs:
         if: ${{ inputs.pre_release == true && inputs.force == true }}
         env:
           VERSION: ${{ github.event.inputs.version }}
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git fetch --tags
           k=1
@@ -363,7 +363,6 @@ jobs:
       - name: Checkout release branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.WORKFLOW_PAT }}
           ref: ${{ needs.validate-and-prepare-branch.outputs.release-branch }}
           fetch-depth: 0
 
@@ -447,10 +446,19 @@ jobs:
             echo "Committed and pushed version bump to ${BUMP_BRANCH}"
           fi
 
+      # A PR opened with GITHUB_TOKEN does not trigger pull_request workflows (required PR checks),
+      # so the PR is created with a GitHub App token instead.
+      - name: Generate GitHub App token for PR creation
+        id: app-token-pr
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
       - name: Create Pull Request
         id: create-pr
         env:
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          GITHUB_TOKEN: ${{ steps.app-token-pr.outputs.token }}
           VERSION: ${{ github.event.inputs.version }}
           RELEASE_BRANCH: ${{ needs.validate-and-prepare-branch.outputs.release-branch }}
           OCC_IMAGE_VERSION: ${{ github.event.inputs.occ_image_version }}
@@ -531,7 +539,7 @@ jobs:
 
       - name: Wait for PR to be merged
         env:
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_BRANCH: ${{ needs.validate-and-prepare-branch.outputs.release-branch }}
         timeout-minutes: 120
         run: |
@@ -577,7 +585,7 @@ jobs:
         if: always()
         continue-on-error: true
         env:
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ github.event.inputs.version }}
         run: |
           BUMP_BRANCH="rel-prep-${VERSION}"
@@ -589,11 +597,21 @@ jobs:
           else
             echo "Bump branch ${BUMP_BRANCH} not found on remote (may already be deleted)"
           fi
+      # A tag pushed with GITHUB_TOKEN does not trigger the image build (build-manager-image.yml),
+      # so the tag is pushed with a fresh GitHub App token (the one used for the PR may have expired).
+      - name: Generate GitHub App token for tag push
+        id: app-token-tag
+        if: ${{ inputs.dry_run != true }}
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
       - name: Create and push release tag
         id: create-and-push-tag
         if: ${{ inputs.dry_run != true }}
         env:
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          APP_TOKEN: ${{ steps.app-token-tag.outputs.token }}
           VERSION: ${{ github.event.inputs.version }}
           RELEASE_BRANCH: ${{ needs.validate-and-prepare-branch.outputs.release-branch }}
           PRE_RELEASE_TAG: ${{ needs.validate-and-prepare-branch.outputs.pre-release-tag }}
@@ -637,8 +655,10 @@ jobs:
           git tag -a "${TAG}" -m "${MSG}"
           echo "Created tag ${TAG} at commit ${CURRENT_COMMIT}"
 
-          # Push tag to origin
-          git push origin "${TAG}"
+          # Push tag to origin with the App token. The empty extraheader drops the GITHUB_TOKEN
+          # credentials persisted by actions/checkout, so git authenticates with the App token only.
+          git -c "http.https://github.com/.extraheader=" \
+            push "https://x-access-token:${APP_TOKEN}@github.com/${{ github.repository }}.git" "${TAG}"
           echo "✓ Pushed tag ${TAG} to origin"
 
           echo "release-tag=${TAG}" >> $GITHUB_OUTPUT
@@ -720,8 +740,6 @@ jobs:
       - run-pr-integration
       - run-gardener-integration
     if: always() && !cancelled() && needs.validate-and-prepare-branch.result == 'success' && needs.unit-tests.result == 'success' && (needs.upload-release-report.result == 'success' || inputs.pre_release == true) && (inputs.pre_release != true || (needs.run-pr-integration.result == 'success' && needs.run-gardener-integration.result == 'success'))
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     env:
       KYMA_TELEMETRY_MANAGER_REPO: ${{ github.repository }}
@@ -734,7 +752,7 @@ jobs:
       - name: Verify we're on the merged PR commit
         if: ${{ inputs.force != true }}
         env:
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ needs.prepare-release.outputs.pr-number }}
         run: |
           MERGE_SHA=$(gh pr view "${PR_NUMBER}" --json mergeCommit --jq .mergeCommit.oid)
@@ -755,7 +773,7 @@ jobs:
           RELEASE_TAG="${{ inputs.pre_release == true && needs.validate-and-prepare-branch.outputs.pre-release-tag || inputs.version }}"
           hack/release.sh "${RELEASE_TAG}"
         env:
-          GITHUB_TOKEN: "${{ secrets.WORKFLOW_PAT }}"
+          GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
           GORELEASER_CURRENT_TAG: "${{ inputs.pre_release == true && needs.validate-and-prepare-branch.outputs.pre-release-tag || inputs.version }}"
 
       - name: Skip GitHub release (dry run)
@@ -775,7 +793,7 @@ jobs:
       - name: Upload Helm chart to release
         if: ${{ inputs.dry_run != true && inputs.pre_release != true }}
         env:
-          GITHUB_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           [[ ! -e ${HELM_CHART} ]] && echo "::error ::Packaged Helm chart does not exist" && exit 1
           gh release upload ${{ inputs.version }} --clobber ${HELM_CHART}
