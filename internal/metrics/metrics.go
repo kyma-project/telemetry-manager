@@ -1,6 +1,9 @@
 package metrics
 
 import (
+	"net/url"
+	"strings"
+
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
@@ -274,7 +277,7 @@ func recordPipelineInfo(metric *prometheus.GaugeVec, allFeatures []string, pipel
 		enabledFeatures[feature] = true
 	}
 
-	labelValues := []string{pipelineName, endpoint}
+	labelValues := []string{pipelineName, sanitizeEndpoint(endpoint)}
 
 	for _, feature := range allFeatures {
 		if enabledFeatures[feature] {
@@ -285,4 +288,31 @@ func recordPipelineInfo(metric *prometheus.GaugeVec, allFeatures []string, pipel
 	}
 
 	metric.WithLabelValues(labelValues...).Set(1)
+}
+
+// sanitizeEndpoint reduces an endpoint to [scheme://]host[:port]. User info, path, query and fragment are dropped,
+// because the endpoint may be resolved from a Secret and the metrics endpoint is not authenticated.
+// Values that cannot be parsed result in an empty string, never in the raw value.
+func sanitizeEndpoint(endpoint string) string {
+	endpoint = strings.TrimSpace(endpoint)
+	if endpoint == "" {
+		return ""
+	}
+
+	// Endpoints without a scheme (for example Fluent Bit hosts) are parsed as authority-only references.
+	hasScheme := strings.Contains(endpoint, "://")
+	if !hasScheme {
+		endpoint = "//" + endpoint
+	}
+
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+
+	if hasScheme {
+		return u.Scheme + "://" + u.Host
+	}
+
+	return u.Host
 }
