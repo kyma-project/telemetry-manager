@@ -113,7 +113,7 @@ var (
 			Namespace: defaultNamespace,
 			Subsystem: subsystemPipelines,
 			Name:      "metric_pipeline_info",
-			Help:      "Feature and endpoint information of MetricPipelines",
+			Help:      "Feature and endpoint information of MetricPipelines. The endpoint label contains only [scheme://]host[:port].",
 		},
 		append(GeneralPipelineLabels, MetricPipelineFeatures...),
 	)
@@ -123,7 +123,7 @@ var (
 			Namespace: defaultNamespace,
 			Subsystem: subsystemPipelines,
 			Name:      "log_pipeline_info",
-			Help:      "Feature and endpoint information of LogPipelines",
+			Help:      "Feature and endpoint information of LogPipelines. The endpoint label contains only [scheme://]host[:port].",
 		},
 		append(GeneralPipelineLabels, LogPipelineFeatures...),
 	)
@@ -133,7 +133,7 @@ var (
 			Namespace: defaultNamespace,
 			Subsystem: subsystemPipelines,
 			Name:      "trace_pipeline_info",
-			Help:      "Feature and endpoint information of TracePipelines",
+			Help:      "Feature and endpoint information of TracePipelines. The endpoint label contains only [scheme://]host[:port].",
 		},
 		append(GeneralPipelineLabels, TracePipelineFeatures...),
 	)
@@ -292,27 +292,53 @@ func recordPipelineInfo(metric *prometheus.GaugeVec, allFeatures []string, pipel
 
 // sanitizeEndpoint reduces an endpoint to [scheme://]host[:port]. User info, path, query and fragment are dropped,
 // because the endpoint may be resolved from a Secret and the metrics endpoint is not authenticated.
+// Triple-slash gRPC URIs (scheme:///host:port) are normalized to scheme://host:port.
 // Values that cannot be parsed result in an empty string, never in the raw value.
 func sanitizeEndpoint(endpoint string) string {
 	endpoint = strings.TrimSpace(endpoint)
-	if endpoint == "" {
-		return ""
+
+	var scheme string
+
+	if idx := strings.Index(endpoint, "://"); idx >= 0 {
+		scheme = endpoint[:idx]
+		if !isValidScheme(scheme) {
+			return ""
+		}
+
+		// Drop the leading slash of triple-slash URIs, so the authority follows directly.
+		endpoint = strings.TrimPrefix(endpoint[idx+len("://"):], "/")
+	} else {
+		// Scheme-relative ("//host/path") and schemeless ("host:port") endpoints have no scheme.
+		endpoint = strings.TrimPrefix(endpoint, "//")
 	}
 
-	// Endpoints without a scheme (for example Fluent Bit hosts) are parsed as authority-only references.
-	hasScheme := strings.Contains(endpoint, "://")
-	if !hasScheme {
-		endpoint = "//" + endpoint
-	}
-
-	u, err := url.Parse(endpoint)
+	// Parse the remainder as an authority-only reference, so user info, path, query and fragment are split off.
+	u, err := url.Parse("//" + endpoint)
 	if err != nil || u.Host == "" {
 		return ""
 	}
 
-	if hasScheme {
-		return u.Scheme + "://" + u.Host
+	if scheme == "" {
+		return u.Host
 	}
 
-	return u.Host
+	return scheme + "://" + u.Host
+}
+
+// isValidScheme reports whether s matches the URI scheme syntax: ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ).
+func isValidScheme(s string) bool {
+	if s == "" {
+		return false
+	}
+
+	for i, c := range s {
+		isAlpha := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+		isOther := (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.'
+
+		if !isAlpha && (i == 0 || !isOther) {
+			return false
+		}
+	}
+
+	return true
 }

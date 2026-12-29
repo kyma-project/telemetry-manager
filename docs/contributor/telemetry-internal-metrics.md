@@ -10,9 +10,9 @@
 | **telemetry_node_size_smallest_memory_bytes** | The allocatable memory in bytes of the smallest node in the cluster. |
 | **telemetry_pipelines_log_pipeline_custom_filter_info** | Custom Fluent Bit filter plugins in use per LogPipeline |
 | **telemetry_pipelines_log_pipeline_custom_output_info** | Custom Fluent Bit output plugin in use per LogPipeline |
-| **telemetry_pipelines_log_pipeline_info** | Feature and endpoint information of LogPipelines. The endpoint label contains only `[scheme://]host[:port]`. |
-| **telemetry_pipelines_metric_pipeline_info** | Feature and endpoint information of MetricPipelines. The endpoint label contains only `[scheme://]host[:port]`. |
-| **telemetry_pipelines_trace_pipeline_info** | Feature and endpoint information of TracePipelines. The endpoint label contains only `[scheme://]host[:port]`. |
+| **telemetry_pipelines_log_pipeline_info** | Feature and endpoint information of LogPipelines. The endpoint label contains only [scheme://]host[:port]. |
+| **telemetry_pipelines_metric_pipeline_info** | Feature and endpoint information of MetricPipelines. The endpoint label contains only [scheme://]host[:port]. |
+| **telemetry_pipelines_trace_pipeline_info** | Feature and endpoint information of TracePipelines. The endpoint label contains only [scheme://]host[:port]. |
 | **telemetry_secret_watch_events_total** | Total number of secret watch events received. |
 | **telemetry_secret_watch_linked_pipelines** | The total number of pipelines linked to secret watchers. |
 | **telemetry_secret_watch_reconnects_total** | Total number of secret watcher reconnection attempts. |
