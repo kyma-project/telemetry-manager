@@ -1,6 +1,6 @@
 module github.com/kyma-project/telemetry-manager/dependencies/sample-app
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/go-logr/logr v1.4.4
